@@ -1,0 +1,2 @@
+numpy>=1.24
+# optional: matplotlib>=3.6   # for results/*.png charts

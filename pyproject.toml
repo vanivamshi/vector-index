@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vindex"
+version = "0.1.0"
+description = "From-scratch vector store: Flat, IVF, Product Quantization, IVF-PQ, and a dynamic (streaming insert/delete/rebuild) index, with a SIFT scaling study. numpy-only, CPU."
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
+
+[project.optional-dependencies]
+charts = ["matplotlib>=3.6"]
+dev = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["vindex*"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
