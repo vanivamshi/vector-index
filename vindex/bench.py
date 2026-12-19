@@ -163,26 +163,22 @@ def run(profile: str = "full", verbose: bool = True) -> dict:
 
     if profile == "full":
         sizes = [10_000, 100_000, 1_000_000]
-        design_n = 100_000
-        n_queries = 1000
+        design_n, design_q, scaling_q = 100_000, 500, 300
+        dyn_stream, dyn_batch, dyn_q = 100_000, 20_000, 300
     else:  # quick / test
         sizes = [2_000, 10_000]
-        design_n = 10_000
-        n_queries = 100
+        design_n, design_q, scaling_q = 10_000, 100, 100
+        dyn_stream, dyn_batch, dyn_q = 10_000, 2_000, 100
 
     results = {"meta": {"dataset": which, "dim": int(base.shape[1]), "profile": profile}}
-    results["design"] = exp_design(base[:design_n], query, k=10, n_queries=n_queries)
+    results["design"] = exp_design(base[:design_n], query, k=10, n_queries=design_q)
     if verbose:
         print(f"[bench] design done ({time.time() - t0:.0f}s)")
-    results["scaling"] = exp_scaling(base, query, sizes, k=10, n_queries=n_queries)
+    results["scaling"] = exp_scaling(base, query, sizes, k=10, n_queries=scaling_q)
     if verbose:
         print(f"[bench] scaling done ({time.time() - t0:.0f}s)")
     results["dynamic"] = exp_dynamic(
-        base, query, k=10,
-        n_queries=(500 if profile == "full" else 100),
-        n_stream=(200_000 if profile == "full" else 10_000),
-        batch=(20_000 if profile == "full" else 2_000),
-    )
+        base, query, k=10, n_queries=dyn_q, n_stream=dyn_stream, batch=dyn_batch)
     results["meta"]["seconds"] = round(time.time() - t0, 1)
 
     out = RESULTS / "results.json"

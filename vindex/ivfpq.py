@@ -26,6 +26,7 @@ class IVFPQIndex:
         self.invlists: list[list[int]] = [[] for _ in range(nlist)]
         self._n = 0
         self._cnorm: np.ndarray | None = None
+        self._arr: list[np.ndarray] | None = None
 
     # ---- build -------------------------------------------------------------
     def train(self, data: np.ndarray, n_iter: int = 20, rng=None) -> "IVFPQIndex":
@@ -53,6 +54,7 @@ class IVFPQIndex:
         for off, lab in enumerate(labels):
             self.invlists[lab].append(start + off)
         self._n += len(vectors)
+        self._arr = None
 
     @property
     def ntotal(self) -> int:
@@ -68,18 +70,20 @@ class IVFPQIndex:
         nprobe = min(nprobe, self.nlist)
         cdist = sqr_dists(queries, self.centroids)                 # (nq, nlist)
         probes = np.argpartition(cdist, nprobe - 1, axis=1)[:, :nprobe]
+        if self._arr is None:
+            self._arr = [np.asarray(l, dtype=np.int64) for l in self.invlists]
         ids_out = np.full((nq, k), -1, dtype=np.int64)
         dst_out = np.full((nq, k), np.inf, dtype=np.float32)
         for qi in range(nq):
             cand_ids, cand_d = [], []
             q = queries[qi]
             for lab in probes[qi]:
-                rows = self.invlists[lab]
-                if not rows:
+                rows = self._arr[lab]
+                if rows.size == 0:
                     continue
                 table = self.pq.distance_table(q - self.centroids[lab])
                 d = self.pq.adc(table, self._codes[rows])
-                cand_ids.append(np.asarray(rows, dtype=np.int64))
+                cand_ids.append(rows)
                 cand_d.append(d)
             if not cand_ids:
                 continue

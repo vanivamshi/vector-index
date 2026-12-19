@@ -43,9 +43,47 @@ honest for exactly the data each experiment uses.
 
 ## Results
 
-<!-- RESULTS -->
-*(Run `python -m vindex all`; `results/SUMMARY.md` is regenerated with the tables
-below and `results/*.png` charts.)*
+Real run on **SIFT1M** (1,000,000 × 128-d), from scratch on CPU in ~20 min.
+Full tables in `results/SUMMARY.md`; reproduce with `python -m vindex all full`.
+
+**Index design — recall/latency trade-off @ N=100k (nprobe sweep):**
+
+| Index | nprobe | recall@10 | memory (MB) |
+|---|---|---|---|
+| Flat (exact) | – | 1.000 | 51.2 |
+| IVF | 8 | 0.682 | 53.1 |
+| IVF | 32 | 0.914 | 53.1 |
+| IVF-PQ (m=8) | 8 | 0.417 | **2.78** |
+| IVF-PQ (m=8) | 32 | 0.458 | **2.78** |
+
+IVF reaches **0.91 recall@10 scanning ~1.6% of cells** (nprobe 32 / nlist 2048);
+IVF-PQ holds the whole 100k index in **2.78 MB — 18× smaller than exact**.
+
+**Scaling with N — constant ~3% scan, recall *rises*; compression *grows*:**
+
+| N | % scanned | IVF recall@10 | IVF-PQ recall@10 | Flat MB | IVF-PQ MB | mem ratio |
+|---|---|---|---|---|---|---|
+| 10,000 | 3.1% | 0.956 | 0.608 | 5.1 | 0.82 | 6× |
+| 100,000 | 3.1% | 0.979 | 0.470 | 51.2 | 2.78 | 18× |
+| 1,000,000 | 3.1% | **0.993** | 0.369 | 512.0 | **18.2** | **28×** |
+
+- **IVF scales well:** at a fixed ~3.1% of data scanned, recall@10 *improves* with N
+  (0.956 → 0.993) because larger cells give better candidates.
+- **IVF-PQ scales on memory:** 8-byte codes shrink the 1M index from **512 MB to 18 MB
+  (28×)**, and the ratio *grows* with N as centroid/codebook overhead amortises. The
+  recall cost of aggressive `m=8` compression (0.37 @ 1M) is the honest trade-off —
+  raise `m` or add a re-rank stage to recover it.
+
+**Dynamic indexing — 100k streamed inserts, 10% deletes/batch:** tombstoned deletes
+are never returned, the rebuild policy compacts and retrains on the live set, and
+live recall@10 stays ~0.99 (0.9877 with rebuild vs 0.9863 without — degradation is
+mild here because SIFT vectors stream in i.i.d.; the rebuild path matters more under
+distribution shift).
+
+> **Why QPS isn't the headline.** The exact baseline is a single BLAS matmul (numpy
+> is very fast at it) while IVF/IVF-PQ run Python per-query loops, so wall-clock QPS
+> reflects the language, not the index design. The design-level, language-independent
+> wins are **fraction-of-data-scanned vs recall** and **memory compression** above.
 
 ---
 

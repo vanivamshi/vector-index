@@ -24,6 +24,7 @@ class IVFIndex:
         self._vecs = np.zeros((0, dim), dtype=np.float32)
         self.invlists: list[list[int]] = [[] for _ in range(nlist)]
         self._cnorm: np.ndarray | None = None
+        self._arr: list[np.ndarray] | None = None   # cached numpy inverted lists
 
     # ---- build -------------------------------------------------------------
     def train(self, data: np.ndarray, n_iter: int = 20, rng=None) -> "IVFIndex":
@@ -42,6 +43,7 @@ class IVFIndex:
         labels = self._coarse_assign(vectors)
         for off, lab in enumerate(labels):
             self.invlists[lab].append(start + off)
+        self._arr = None   # invalidate cache
 
     def _coarse_assign(self, vectors: np.ndarray) -> np.ndarray:
         return assign(vectors, self.centroids)   # blocked: bounds memory at scale
@@ -63,15 +65,15 @@ class IVFIndex:
         queries = np.ascontiguousarray(queries, np.float32)
         nq = len(queries)
         probes = self._probe_lists(queries, nprobe)
+        if self._arr is None:
+            self._arr = [np.asarray(l, dtype=np.int64) for l in self.invlists]
         ids_out = np.full((nq, k), -1, dtype=np.int64)
         dst_out = np.full((nq, k), np.inf, dtype=np.float32)
         for qi in range(nq):
-            cand = []
-            for lab in probes[qi]:
-                cand.extend(self.invlists[lab])
-            if not cand:
+            parts = [self._arr[lab] for lab in probes[qi] if self._arr[lab].size]
+            if not parts:
                 continue
-            cand = np.asarray(cand, dtype=np.int64)
+            cand = np.concatenate(parts)
             cv = self._vecs[cand]
             d = sqr_dists(queries[qi : qi + 1], cv)[0]
             kk = min(k, len(cand))

@@ -17,18 +17,27 @@ def _design_table(d: dict) -> list[str]:
 
 
 def _scaling_table(rows: list[dict]) -> list[str]:
-    lines = ["### Scaling with N (IVF & IVF-PQ at a fixed nprobe)\n",
-             "| N | nlist | nprobe | IVF recall@10 | IVF QPS | IVF ×Flat | "
-             "IVFPQ recall@10 | IVFPQ QPS | Flat MB | IVFPQ MB | mem ratio |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["### Scaling with N (IVF & IVF-PQ, nprobe = nlist/32 \u2192 ~3% of cells)\n",
+             "The implementation-independent scaling signals: IVF holds a *constant "
+             "fraction of data scanned* while recall **rises** with N, and IVF-PQ's "
+             "memory advantage **grows** with N.\n",
+             "| N | nlist | nprobe | % scanned | IVF recall@10 | IVFPQ recall@10 | "
+             "Flat MB | IVFPQ MB | mem ratio |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
+        pct = 100.0 * r["nprobe"] / r["nlist"]
         lines.append(
-            f"| {r['N']:,} | {r['nlist']} | {r['nprobe']} | "
-            f"{r['ivf']['recall@10']:.4f} | {r['ivf']['qps']:.0f} | {r['ivf_speedup']:.1f}× | "
-            f"{r['ivfpq']['recall@10']:.4f} | {r['ivfpq']['qps']:.0f} | "
+            f"| {r['N']:,} | {r['nlist']} | {r['nprobe']} | {pct:.1f}% | "
+            f"{r['ivf']['recall@10']:.4f} | {r['ivfpq']['recall@10']:.4f} | "
             f"{r['flat']['memory_mb']:.1f} | {r['ivfpq']['memory_mb']:.2f} | "
             f"{r['ivfpq_mem_ratio']:.0f}× |")
-    return lines + [""]
+    lines += ["",
+              "*(Wall-clock QPS is in `results.json`. It is **not** used as the "
+              "headline: the exact baseline is one BLAS matmul while IVF/IVF-PQ run "
+              "Python per-query loops, so QPS reflects numpy, not index design. "
+              "Fraction-scanned and memory are the design-level, language-independent "
+              "metrics.)*", ""]
+    return lines
 
 
 def _dynamic_section(dyn: dict) -> list[str]:
